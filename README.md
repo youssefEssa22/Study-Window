@@ -4,6 +4,15 @@
 
 Built with Flutter and Dart. Study Window helps students compare hourly weather conditions, find a comfortable time to study, save a session, and chat with other signed-in students.
 
+## Demo video
+
+**Video coming soon.** The demo will show city search, study recommendations, saved sessions and live chat.
+
+<!-- Replace the line above with a link when the video is uploaded:
+[Watch the Study Window demo](VIDEO_URL)
+-->
+
+## Dashboard preview
 ![Study Window dashboard preview](docs/dashboard-preview.png)
 
 *Illustrative light-theme dashboard preview. Live forecasts in the app are supplied by Open-Meteo.*
