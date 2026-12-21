@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'screens/account_screen.dart';
+import 'screens/chat_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/saved_screen.dart';
@@ -88,6 +89,13 @@ class _StudyShellState extends State<StudyShell> {
                     ),
                     fade(2, SavedScreen(openDashboard: () => go(0))),
                     fade(3, AccountScreen()),
+                    fade(
+                      4,
+                      ChatScreen(
+                        active: index == 4,
+                        onOpenAccount: () => go(3),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -118,6 +126,11 @@ class _StudyShellState extends State<StudyShell> {
           icon: Icon(Icons.person_outline_rounded),
           selectedIcon: Icon(Icons.person_rounded),
           label: 'Account',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.forum_outlined),
+          selectedIcon: Icon(Icons.forum_rounded),
+          label: 'Chat',
         ),
       ],
     ),
