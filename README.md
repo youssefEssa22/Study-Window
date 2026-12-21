@@ -1,141 +1,149 @@
 # Study Window
 
-**A weather-aware study planner built with Flutter.**
+**A weather-aware campus study planner with live forecasts, personal session sync, and a real-time study lounge.**
 
-Study Window helps students choose a comfortable time to study outdoors or plan a session around the weather. Explore a city, compare hourly conditions, and save a study window for later.
+Built with Flutter and Dart. Study Window helps students compare hourly weather conditions, find a comfortable time to study, save a session, and chat with other signed-in students.
 
-## Preview
+![Study Window dashboard preview](docs/dashboard-preview.png)
 
-![Illustrative Study Window dashboard preview](docs/dashboard-preview.png)
+*Illustrative light-theme dashboard preview. Live forecasts in the app are supplied by Open-Meteo.*
 
-*Illustrative dashboard preview in the light theme. Forecasts in the running app come from Open-Meteo.*
+## What you can do
 
-## Features
-
-- **Dashboard** — View the recommended study window and the next 24 hours of weather.
-- **Explore** — Search for cities using live geocoding or choose a quick selection.
-- **Hourly details** — Inspect temperature, rain probability, wind speed, and comfort score.
-- **Saved sessions** — Name, view, and delete saved study windows.
-- **Accounts and sync** — Use Firebase Authentication and Cloud Firestore for account-based sessions. Guests can save sessions locally.
-- **Themes** — Start in dark mode and switch between dark and light using the header button.
-- **Resilient requests** — Loading, empty, timeout, connection-error, and retry states for weather requests.
-
-## How recommendations work
-
-The app requests hourly forecasts from Open-Meteo for the selected city and uses the city's local time. It scores each hour using temperature, rain probability, and wind speed. The highest-scoring hour between 08:00 and 19:00 in the available outlook is recommended.
-
-The comfort score is an app-defined heuristic from 0 to 100. It is intended as a planning aid and is not a safety or medical assessment.
+| Area | Experience |
+| --- | --- |
+| Dashboard | View the recommended study hour and the next 24 hours of conditions. |
+| Explore | Search cities using live geocoding or select a quick option. |
+| Window details | Inspect temperature, rain probability, wind and the comfort score. |
+| Saved | Name, review and delete sessions. Guests save on the current device; signed-in users sync through Firestore. |
+| Account | Create an email/password account, sign in or sign out when Firebase is configured. |
+| Chat | Join the shared campus lounge while signed in. Messages update live and include read counts for the sender. |
+| Appearance | Switch between dark and light themes from the header. |
 
 ## Getting started
 
-### Prerequisites
+### Requirements
 
-- Flutter SDK with Dart 3.10 or newer, as required by the project.
-- Chrome for the web workflow below.
-- Internet access for live weather and city search.
-- A configured Firebase project if you want to use cloud accounts and session sync.
+- Flutter SDK with Dart 3.10 or newer, compatible with the constraints in `pubspec.yaml`.
+- Chrome for the web run commands below.
+- Internet access for live forecasts, city search and Firebase services.
+- A Firebase project for account sync and chat.
 
-### Run locally
+### Run in local mode
 
-From the project root, run
+From the repository root:
 
-~~~sh
+```sh
 flutter pub get
 flutter run -d chrome
-~~~
+```
 
-Without Firebase configuration, the app runs in local mode. Weather search and forecasts still use the live API.
+Without Firebase definitions, guest sessions are saved using SharedPreferences on the current device. Account sync and cloud chat are unavailable in this mode. Weather requests still use the live API.
 
-### Run with Firebase
+### Enable Firebase
 
-The app reads Firebase options from Dart compile-time definitions. Copy the example file to a local configuration file.
+1. In Firebase Console, create or select a project and register a Web app for the Chrome workflow.
+2. Under Authentication > Sign-in method, enable Email/Password.
+3. Create a Cloud Firestore database. Configure Security Rules for private user plans and authenticated lounge access before using the app with real users.
+4. Copy the example configuration locally:
 
-~~~powershell
+```powershell
 Copy-Item config.example.json config.local.json
-~~~
+```
 
-Fill in the values in the local file for your Firebase app.
+5. Fill in the four values from your registered Firebase app:
 
-~~~json
+```json
 {
   "FIREBASE_API_KEY": "",
   "FIREBASE_APP_ID": "",
   "FIREBASE_SENDER_ID": "",
   "FIREBASE_PROJECT_ID": ""
 }
-~~~
+```
 
-Then run
+6. Start the app with the local definitions:
 
-~~~sh
+```sh
 flutter run -d chrome --dart-define-from-file=config.local.json
-~~~
+```
 
-The local configuration file is excluded by the project's Git ignore rules. Account sessions are stored under **students/{uid}/plans** and displayed through a Firestore stream. Guest sessions stay on the current device and are separate from account sessions.
+The local file is ignored by Git. Keep separate platform configurations where needed. The app reads these values at build time through Dart environment definitions. Do not put service-account credentials or other private secrets in client configuration.
 
-## Using the app
+## How the data flows
 
-1. Open **Dashboard** to see the suggested study window.
-2. Select **Change** or open **Explore** to search for another city.
-3. Select an hourly card to see its details, then choose **Save this window**.
-4. Open **Saved** to review or remove sessions.
-5. Open **Account** to use the cloud-enabled flow when Firebase is configured.
+```text
+Flutter UI
+  |-- StudyController --> WeatherService --> Open-Meteo HTTP APIs
+  |-- PlanService -----> SharedPreferences (guest sessions)
+  |                 \-> Firebase Auth + Firestore (account sessions)
+  \-- ChatRepository --> Firestore campus lounge stream
+```
 
-## Technology
-
-| Component | Purpose |
+| Data | Location |
 | --- | --- |
-| Flutter and Dart | Responsive application UI and typed models |
-| Provider | Application state and navigation-driven updates |
-| http | Open-Meteo requests |
-| Open-Meteo | Live forecasts and city geocoding |
-| Firebase Authentication | Account sign-in and sign-up |
-| Cloud Firestore | Structured session storage and live updates |
-| SharedPreferences | Local guest sessions |
+| Account sessions | `students/{uid}/plans/{planId}` |
+| Lounge messages | `study_rooms/campus_lounge/messages/{messageId}` |
+| Guest sessions | Local SharedPreferences key `study_plans_v1` |
 
-## Project structure
+Firestore snapshot streams update the session list and lounge. The lounge requests the latest 100 messages and tracks readers using user IDs. Guest and account sessions remain separate.
 
-~~~text
+### Recommendation logic
+
+The app requests hourly forecasts from Open-Meteo and selects the highest comfort score among available hours from 08:00 through 19:00. The score uses distance from 23°C, rain probability and wind speed, clamped to 0-100. The displayed outlook covers up to 24 upcoming hours in the city's local time.
+
+The score is a planning heuristic. It does not assess medical or outdoor safety risks.
+
+### API resilience
+
+Typed Dart models parse the forecast and geocoding responses. Requests have a 12-second timeout and the UI provides feedback for connection failures, unavailable services, invalid responses and empty forecasts. Retry is available from the weather error flow.
+
+## Firebase security
+
+- Restrict `students/{uid}/plans` to the authenticated owner in Firestore Security Rules.
+- Restrict lounge access to authenticated users and validate message fields, sender identity and read-receipt updates in rules.
+- Test rules with multiple accounts and deny access to unrelated data. Never leave production rules in open test mode.
+- Firebase client API keys identify the app. Apply appropriate API restrictions and protect data with rules. Keep service-account private keys and signing credentials out of Git.
+
+Rules must be configured in the Firebase project. Review the deployed rules before inviting other users. See [Firestore Security Rules](https://firebase.google.com/docs/firestore/security/get-started) and [Firebase API key guidance](https://firebase.google.com/docs/projects/api-keys).
+
+## Try the live chat
+
+1. Run the Firebase-enabled web command in two terminals. Use different web ports if needed, for example `--web-port=8081` and `--web-port=8082`.
+2. Sign in with two different accounts in separate browser profiles or private sessions.
+3. Open **Chat** in both windows and send a message. Verify it appears in both and the sender sees a read count after the other user opens the lounge.
+
+Both instances must use the same Firebase project and compatible deployed rules.
+
+## Project layout
+
+```text
 lib/
-  main.dart                 App entry point and navigation
-  models/                   Study data and Open-Meteo response models
-  screens/                  Dashboard, Explore, Saved, and Account
-  services/                 Weather requests, session storage, and state
-  theme/                    Light and dark theme definitions
-  widgets/                  Shared cards and weather visualizations
-test/                       Unit and widget tests
-docs/                       Project report, demo guide, and preview
-~~~
+  main.dart          App bootstrap, theme and navigation
+  models/            Forecast, session and chat models
+  screens/           Dashboard, Explore, Saved, Account and Chat
+  services/          HTTP, session, chat and state management
+  theme/             Light and dark theme definitions
+  widgets/           Shared UI components
+test/                Unit and widget tests
+docs/                Project report, demo guide and preview
+```
 
-## Testing
+## Validation and builds
 
-~~~sh
+```sh
 flutter analyze
 flutter test
-~~~
-
-The automated tests cover API parsing and failure states, retry behavior, session persistence, and the main navigation and save flow. API responses in automated tests use mocks; the running app requests live Open-Meteo data.
-
-## Build for the web
-
-~~~sh
-flutter build web
-~~~
-
-To include the configured Firebase integration, use
-
-~~~sh
 flutter build web --dart-define-from-file=config.local.json
-~~~
+```
 
-The generated web files are in **build/web**.
+The web build is generated in `build/web`. Automated tests use controlled inputs and mocks where appropriate; the running app requests live weather data. For Android builds, install the Android SDK and a compatible JDK and use the Android app's Firebase configuration.
 
-## Documentation
+## Documentation and credits
 
-- [Technical project report](docs/Study-Window-Report.pdf)
-- [Demo guide](docs/demo-guide.md)
-- [Open-Meteo forecast documentation](https://open-meteo.com/en/docs)
-- [Open-Meteo geocoding documentation](https://open-meteo.com/en/docs/geocoding-api)
+- [Technical project report (PDF)](docs/Study-Window-Report.pdf)
+- [Five-minute demo guide](docs/demo-guide.md)
+- [Open-Meteo forecast API](https://open-meteo.com/en/docs) and [geocoding API](https://open-meteo.com/en/docs/geocoding-api)
+- [Firebase Authentication for Flutter](https://firebase.google.com/docs/auth/flutter/start)
 
-Weather and geocoding data are provided by [Open-Meteo](https://open-meteo.com/).
-
+Weather and geocoding data are provided by [Open-Meteo](https://open-meteo.com/). Firebase provides authentication and cloud storage for structured session and chat data.
